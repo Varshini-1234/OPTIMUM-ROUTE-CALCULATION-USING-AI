@@ -1,0 +1,98 @@
+import pygame, math, heapq
+
+pygame.init()
+WIDTH = 500
+ROWS = 25
+WIN = pygame.display.set_mode((WIDTH, WIDTH))
+pygame.display.set_caption("Shortest Path Finder (Diagonal)")
+
+WHITE, BLACK, GREEN, RED, BLUE, ORANGE = (255,255,255),(0,0,0),(0,255,0),(255,0,0),(0,0,255),(255,165,0)
+CELL = WIDTH // ROWS
+
+def heuristic(a,b): 
+    return math.hypot(a[0]-b[0], a[1]-b[1])
+
+def get_neighbors(r,c,grid):
+    dirs = [(-1,0),(1,0),(0,-1),(0,1),(-1,-1),(-1,1),(1,-1),(1,1)]
+    for dr,dc in dirs:
+        nr,nc = r+dr,c+dc
+        if 0 <= nr < ROWS and 0 <= nc < ROWS and not grid[nr][nc]:
+            yield nr,nc
+
+def draw_grid():
+    for i in range(0, WIDTH, CELL):
+        pygame.draw.line(WIN, (200,200,200), (i,0), (i,WIDTH))
+        pygame.draw.line(WIN, (200,200,200), (0,i), (WIDTH,i))
+
+def draw(grid,start,end,path):
+    WIN.fill(WHITE)
+    for r in range(ROWS):
+        for c in range(ROWS):
+            color = BLACK if grid[r][c] else WHITE
+            pygame.draw.rect(WIN, color, (c*CELL, r*CELL, CELL, CELL))
+
+    # Draw the path, excluding start and end cells
+    for r, c in path:
+        if (r, c) != start and (r, c) != end:
+            pygame.draw.rect(WIN, GREEN, (c*CELL, r*CELL, CELL, CELL))
+
+    # Keep start and end colors fixed
+    if start: pygame.draw.rect(WIN, ORANGE, (start[1]*CELL, start[0]*CELL, CELL, CELL))
+    if end: pygame.draw.rect(WIN, BLUE, (end[1]*CELL, end[0]*CELL, CELL, CELL))
+
+    draw_grid()
+    pygame.display.update()
+
+def astar(grid,start,end):
+    q, came, g = [], {}, {start:0}
+    f = {start:0}
+    heapq.heappush(q, (0,start))
+    while q:
+        _, cur = heapq.heappop(q)
+        if cur == end:
+            path = []
+            while cur in came:
+                path.append(cur)
+                cur = came[cur]
+            return path[::-1]
+        for n in get_neighbors(*cur,grid):
+            new_g = g[cur] + heuristic(cur,n)
+            if n not in g or new_g < g[n]:
+                g[n] = new_g
+                f[n] = new_g + heuristic(n,end)
+                came[n] = cur
+                heapq.heappush(q, (f[n],n))
+    return []
+
+def main():
+    grid = [[0]*ROWS for _ in range(ROWS)]
+    start = end = None
+    path = []
+    run = True
+    while run:
+        draw(grid,start,end,path)
+        for e in pygame.event.get():
+            if e.type == pygame.QUIT: 
+                run = False
+            if pygame.mouse.get_pressed()[0]:  # Left click
+                x, y = pygame.mouse.get_pos()
+                r, c = y // CELL, x // CELL
+                if not start: start = (r,c)
+                elif not end and (r,c) != start: end = (r,c)
+                else: grid[r][c] = 1
+            if pygame.mouse.get_pressed()[2]:  # Right click
+                x, y = pygame.mouse.get_pos()
+                r, c = y // CELL, x // CELL
+                if (r,c) == start: start = None
+                elif (r,c) == end: end = None
+                else: grid[r][c] = 0
+            if e.type == pygame.KEYDOWN:
+                if e.key == pygame.K_SPACE and start and end:
+                    path = astar(grid,start,end)
+                if e.key == pygame.K_c:
+                    grid = [[0]*ROWS for _ in range(ROWS)]
+                    start = end = None
+                    path = []
+    pygame.quit()
+
+main()
